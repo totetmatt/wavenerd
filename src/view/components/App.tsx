@@ -1,6 +1,6 @@
 import 'simplebar-react/dist/simplebar.min.css';
 
-import { deckACodeAtom, deckACompileTimeAtom, deckACueStatusAtom, deckAErrorAtom, deckAHasEditAtom, deckBCodeAtom, deckBCompileTimeAtom, deckBCueStatusAtom, deckBErrorAtom, deckBHasEditAtom } from '../stores/atoms/deck';
+import { deckACodeAtom, deckACompileTimeAtom, deckACueStatusAtom, deckAErrorAtom, deckAHasEditAtom, deckAScrollLineAtom, deckASelectionAtom, deckBCodeAtom, deckBCompileTimeAtom, deckBCueStatusAtom, deckBErrorAtom, deckBHasEditAtom, deckBScrollLineAtom, deckBSelectionAtom } from '../stores/atoms/deck';
 import styled, { createGlobalStyle, css } from 'styled-components';
 import { AssetList } from './AssetList';
 import { ContextMenu } from './ContextMenu';
@@ -199,6 +199,8 @@ export function OutOfContextApp() {
               errorAtom={deckAErrorAtom}
               cueStatusAtom={deckACueStatusAtom}
               compileTimeAtom={deckACompileTimeAtom}
+              selectionAtom={deckASelectionAtom}
+              scrollLineAtom={deckAScrollLineAtom}
               analyser={mixer.analyserInA}
               deck={deckA}
               storagePath="decks/a.glsl"
@@ -229,6 +231,8 @@ export function OutOfContextApp() {
                 analyser={mixer.analyserInB}
                 cueStatusAtom={deckBCueStatusAtom}
                 compileTimeAtom={deckBCompileTimeAtom}
+                selectionAtom={deckBSelectionAtom}
+                scrollLineAtom={deckBScrollLineAtom}
                 deck={deckB}
                 storagePath="decks/b.glsl"
                 gainParamName="/mixer/channel_b/gain"

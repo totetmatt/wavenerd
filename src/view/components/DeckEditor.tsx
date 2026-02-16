@@ -2,9 +2,10 @@ import { EditorView, KeyBinding, keymap } from '@codemirror/view';
 import { defaultKeymap } from '@codemirror/commands';
 import { cpp } from '@codemirror/lang-cpp';
 import ReactCodeMirror, { Prec, ReactCodeMirrorRef } from '@uiw/react-codemirror';
-import { forwardRef, useCallback, useContext, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import SimpleBar from 'simplebar-react';
+import SimpleBarCore from 'simplebar-core';
 import { backlayer } from '../codemirror/backlayer';
 import { braceJumpKeymap } from '../codemirror/braceJumpKeymap';
 import { ThemeVars } from '../themes/ThemeVars';
@@ -120,6 +121,8 @@ export const DeckEditor = forwardRef(({
   logsAtom,
   errorAtom,
   hasEditAtom,
+  selectionAtom,
+  scrollLineAtom,
   onCompile,
   onApply,
   onApplyImmediately,
@@ -132,6 +135,8 @@ export const DeckEditor = forwardRef(({
   logsAtom: PrimitiveAtom<[ id: number, text: string ][]>;
   errorAtom: PrimitiveAtom<string | null>;
   hasEditAtom: PrimitiveAtom<boolean>;
+  selectionAtom: PrimitiveAtom<{ anchor: number; head: number }>;
+  scrollLineAtom: PrimitiveAtom<number>;
   onCompile: () => void;
   onApply: () => void;
   onApplyImmediately: () => void;
@@ -143,15 +148,29 @@ export const DeckEditor = forwardRef(({
   const { storageManager } = useContext(StuffContext)!;
 
   const refCodeMirror = useRef<ReactCodeMirrorRef>(null);
+  const refSimpleBar = useRef<SimpleBarCore | null>(null);
+  const [simpleBarScrollEl, setSimpleBarScrollEl] = useState<HTMLElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [code, setCode] = useAtom(codeAtom);
   const setMemoryUpdate = useSetAtom(memoryUpdateAtom);
   const setLibraryOpening = useSetAtom(libraryOpeningAtom);
   const setHasEdit = useSetAtom(hasEditAtom);
+  const setSelection = useSetAtom(selectionAtom);
+  const selectionValue = useAtomValue(selectionAtom);
+  const selectionRef = useRef({ anchor: 0, head: 0 });
+  const setScrollLine = useSetAtom(scrollLineAtom);
+  const scrollLineValue = useAtomValue(scrollLineAtom);
+  const scrollLineRef = useRef(1);
+  const scrollingExternallyRef = useRef(false);
   const themeString = useSettings('theme');
   const font = useSettings('editorFont');
   const fontVariantLigatures = useSettings('editorFontVariantLigatures');
   const guttersEnabled = useSettings('editorGuttersEnabled');
+
+  useEffect(() => {
+    const el = refSimpleBar.current?.getScrollElement() ?? null;
+    setSimpleBarScrollEl(el);
+  }, []);
 
   const theme = useMemo(() => {
     const theme = (themes[themeString] ?? themes['monokaiSharp']).theme;
@@ -167,6 +186,79 @@ export const DeckEditor = forwardRef(({
     });
     return [theme];
   }, [font, fontVariantLigatures]);
+
+  // -- selection sync (editor → atom) --------------------------------------------------------------
+  const selectionExtension = useMemo(() =>
+    EditorView.updateListener.of((update) => {
+      if (update.selectionSet) {
+        const { anchor, head } = update.state.selection.main;
+        const prev = selectionRef.current;
+        if (anchor !== prev.anchor || head !== prev.head) {
+          selectionRef.current = { anchor, head };
+          setSelection({ anchor, head });
+        }
+      }
+    }),
+  [setSelection]);
+
+  // -- selection sync (atom → editor) --------------------------------------------------------------
+  useEffect(() => {
+    const view = refCodeMirror.current?.view;
+    if (!view) { return; }
+
+    const prev = selectionRef.current;
+    if (selectionValue.anchor === prev.anchor && selectionValue.head === prev.head) { return; }
+
+    const docLength = view.state.doc.length;
+    const anchor = Math.min(selectionValue.anchor, docLength);
+    const head = Math.min(selectionValue.head, docLength);
+
+    selectionRef.current = { anchor, head };
+    view.dispatch({ selection: { anchor, head } });
+  }, [selectionValue]);
+
+  // -- scroll sync (editor → atom): read top line from SimpleBar scroll position -------------------
+  useEffect(() => {
+    if (!simpleBarScrollEl) { return; }
+
+    const handleScroll = (): void => {
+      if (scrollingExternallyRef.current) { return; }
+      const view = refCodeMirror.current?.view;
+      if (!view) { return; }
+      const lineHeight = view.defaultLineHeight;
+      const topLine = Math.max(1, Math.floor(simpleBarScrollEl.scrollTop / lineHeight) + 1);
+      if (topLine !== scrollLineRef.current) {
+        scrollLineRef.current = topLine;
+        setScrollLine(topLine);
+      }
+    };
+
+    simpleBarScrollEl.addEventListener('scroll', handleScroll, { passive: true });
+    return () => simpleBarScrollEl.removeEventListener('scroll', handleScroll);
+  }, [simpleBarScrollEl, setScrollLine]);
+
+  // -- scroll sync (atom → editor): scroll SimpleBar so target line is at top ---------------------
+  useEffect(() => {
+    if (!simpleBarScrollEl) { return; }
+    if (scrollLineValue === scrollLineRef.current) { return; }
+    scrollLineRef.current = scrollLineValue;
+
+    scrollingExternallyRef.current = true;
+
+    requestAnimationFrame(() => {
+      const view = refCodeMirror.current?.view;
+      if (!view) {
+        scrollingExternallyRef.current = false;
+        return;
+      }
+
+      const lineHeight = view.defaultLineHeight;
+      const targetTop = (scrollLineValue - 1) * lineHeight;
+      simpleBarScrollEl.scrollTop = targetTop;
+
+      requestAnimationFrame(() => { scrollingExternallyRef.current = false; });
+    });
+  }, [simpleBarScrollEl, scrollLineValue]);
 
   const addLog = useAtomCallback(useCallback((get, set, text: string) => {
     const logs = get(logsAtom);
@@ -373,7 +465,7 @@ export const DeckEditor = forwardRef(({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <StyledSimpleBar>
+      <StyledSimpleBar ref={refSimpleBar}>
         <StyledReactCodeMirror
           ref={refCodeMirror}
           value={code}
@@ -382,6 +474,7 @@ export const DeckEditor = forwardRef(({
             Prec.highest(keymap.of(customKeymap)),
             errorlayer,
             backlayer,
+            selectionExtension,
           ]}
           theme={[
             theme.extensions,

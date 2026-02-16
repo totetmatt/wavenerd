@@ -71,7 +71,7 @@ export const defaultSettings: Settings = {
   waveformOpacity: 0.2,
   waveformColor: '#ffffff',
   theme: 'monokaiSharp',
-  headerItems: 'logo,transport,time,beat-number,bpm,nudge',
+  headerItems: 'logo,transport,time,beat-number,bpm,nudge,websocket',
   headerIcons: 'recorder,midi,settings,help,github',
   deckBShow: true,
   libraryShow: true,

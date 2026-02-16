@@ -26,4 +26,10 @@ export const deckBeatsAtom = atom({
 });
 export const deckBPMAtom = atom(140.0);
 
+export const deckASelectionAtom = atom({ anchor: 0, head: 0 });
+export const deckBSelectionAtom = atom({ anchor: 0, head: 0 });
+
+export const deckAScrollLineAtom = atom(1);
+export const deckBScrollLineAtom = atom(1);
+
 export const deckShowBAtom = atom(true);

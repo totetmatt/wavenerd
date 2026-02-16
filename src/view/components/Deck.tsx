@@ -77,6 +77,8 @@ export const Deck = forwardRef(({
   codeAtom,
   hasEditAtom,
   compileTimeAtom,
+  selectionAtom,
+  scrollLineAtom,
   analyser,
   deck,
   gainParamName,
@@ -90,6 +92,8 @@ export const Deck = forwardRef(({
   codeAtom: PrimitiveAtom<string>;
   hasEditAtom: PrimitiveAtom<boolean>;
   compileTimeAtom: PrimitiveAtom<number>;
+  selectionAtom: PrimitiveAtom<{ anchor: number; head: number }>;
+  scrollLineAtom: PrimitiveAtom<number>;
   analyser: Analyser;
   className?: string;
 }, ref: React.Ref<{ focusEditor: (highlight: boolean) => void }>) => {
@@ -213,6 +217,8 @@ export const Deck = forwardRef(({
         logsAtom={logsAtom}
         errorAtom={errorAtom}
         hasEditAtom={hasEditAtom}
+        selectionAtom={selectionAtom}
+        scrollLineAtom={scrollLineAtom}
         onCompile={handleCompile}
         onApply={handleApply}
         onApplyImmediately={handleApplyImmediately}

@@ -24,6 +24,7 @@ import { HeaderBarsGrid } from './HeaderBarsGrid';
 import { HeaderTimeHMS } from './HeaderTimeHMS';
 import { HeaderCatjam } from './HeaderCatjam';
 import { HeaderOBSVR } from './HeaderOBSVR';
+import { HeaderWebSocket } from './HeaderWebSocket';
 
 // == styles =======================================================================================
 const Margin = styled.div`
@@ -98,6 +99,8 @@ export function Header({ className }: { className?: string }) {
             return <HeaderNudge key={i} />;
           } else if (item === 'catjam') {
             return <HeaderCatjam key={i} />;
+          } else if (item === 'websocket') {
+            return <HeaderWebSocket key={i} />;
           } else {
             return <HeaderItemUnknown key={i} name={item} />;
           }
